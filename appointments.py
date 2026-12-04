@@ -1,7 +1,4 @@
-# ==========================================
-# Generate appointment data for MySQL
-# HPDM172 Hospital Database Coursework
-# ==========================================
+# Generating appointment data for appointments table
 
 import random
 from datetime import datetime, timedelta
