@@ -1,4 +1,4 @@
-# Generating lab results data
+# Generating lab results data for lab results table
 
 import random
 
