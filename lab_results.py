@@ -1,4 +1,4 @@
-# Generate lab results for MySQL
+# Generating lab results data
 
 import random
 
