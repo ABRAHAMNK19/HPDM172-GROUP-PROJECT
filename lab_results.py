@@ -1,75 +1,96 @@
 # Generate lab results for MySQL
+# Columns: lab_result_id, patient_id, doctor_id, test_type, result_value, result_status, test_date
 
 import random
+from datetime import datetime, timedelta
 
 # Fixed seed so re-running gives the same file (remove for different data each time)
 random.seed(42)
 
-NUM_RESULTS = 1800
+NUM_RESULTS = 1000
 NUM_PATIENTS = 600   # patient_id 1..600
 NUM_DOCTORS = 100    # doctor_id 1..100
+BATCH_SIZE = 500     # rows per INSERT statement
 
-# (test_type_id, test_name, ref_range_low, ref_range_high)
+# Only the test types used in labresults.py
 test_types = [
-    (1,  "Fasting Glucose",   3.90,   5.50),
-    (2,  "HbA1c",             20.00,  42.00),
-    (3,  "Haemoglobin",       120.00, 170.00),
-    (4,  "White Cell Count",  4.00,   11.00),
-    (5,  "Red Cell Count",    3.80,   5.80),
-    (6,  "Platelet Count",    150.00, 400.00),
-    (7,  "Total Cholesterol", 0.00,   5.00),
-    (8,  "HDL Cholesterol",   1.00,   2.50),
-    (9,  "LDL Cholesterol",   0.00,   3.00),
-    (10, "Triglycerides",     0.00,   1.70),
-    (11, "Sodium",            133.00, 146.00),
-    (12, "Potassium",         3.50,   5.30),
-    (13, "Creatinine",        45.00,  110.00),
-    (14, "Urea",              2.50,   7.80),
-    (15, "ALT",               0.00,   40.00),
-    (16, "Bilirubin",         0.00,   21.00),
-    (17, "TSH",               0.27,   4.20),
-    (18, "CRP",               0.00,   5.00),
-    (19, "Ferritin",          15.00,  300.00),
-    (20, "Vitamin D",         50.00,  175.00),
+    "Blood Test",
+    "Urine Test",
+    "MRI Scan",
+    "CT Scan",
+    "X-Ray",
+    "Cholesterol Test",
+    "Blood Glucose Test",
+    "COVID-19 Test",
+    "Liver Function Test",
+    "Kidney Function Test",
 ]
 
+# Possible (result_value, result_status) outcomes for each kind of test.
+# Same result values as labresults.py, but each status matches its value.
+lab_outcomes = [
+    ("Normal Range", "Normal"),
+    ("Above Normal", "Abnormal"),
+    ("Below Normal", "Abnormal"),
+    ("Follow Up Required", "Abnormal"),
+]
+scan_outcomes = [
+    ("Normal Range", "Normal"),
+    ("Negative", "Normal"),
+    ("Positive", "Abnormal"),
+    ("Follow Up Required", "Abnormal"),
+]
+covid_outcomes = [
+    ("Negative", "Normal"),
+    ("Positive", "Abnormal"),
+]
 
-def make_value(low, high):
-    """Return (value, note). About 85% inside the range, 15% outside."""
-    spread = high - low
+outcomes_by_test = {
+    "Blood Test": lab_outcomes,
+    "Urine Test": lab_outcomes,
+    "Cholesterol Test": lab_outcomes,
+    "Blood Glucose Test": lab_outcomes,
+    "Liver Function Test": lab_outcomes,
+    "Kidney Function Test": lab_outcomes,
+    "MRI Scan": scan_outcomes,
+    "CT Scan": scan_outcomes,
+    "X-Ray": scan_outcomes,
+    "COVID-19 Test": covid_outcomes,
+}
 
-    if random.random() < 0.85:
-        value = random.uniform(low, high)
-        note = "Within normal range"
-    else:
-        # Ranges starting at 0 can't go below, so those outliers are always high
-        go_high = low <= 0 or random.random() < 0.5
-        if go_high:
-            value = high + random.uniform(0.02, 0.4) * spread
-            note = "Above normal range"
-        else:
-            value = max(0, low - random.uniform(0.02, 0.4) * spread)
-            note = "Below normal range"
+# Test dates fall between these dates
+start_date = datetime(2025, 1, 1)
+end_date = datetime(2026, 11, 15)
+date_span_days = (end_date - start_date).days
 
-    return round(value, 2), note
+rows = []
+for lab_result_id in range(1, NUM_RESULTS + 1):
+    patient_id = random.randint(1, NUM_PATIENTS)
+    doctor_id = random.randint(1, NUM_DOCTORS)
+    test_type = random.choice(test_types)
+    result_value, result_status = random.choice(outcomes_by_test[test_type])
+    test_date = start_date + timedelta(days=random.randint(0, date_span_days))
 
+    rows.append(
+        f"({lab_result_id},{patient_id},{doctor_id},'{test_type}',"
+        f"'{result_value}','{result_status}','{test_date:%Y-%m-%d}')"
+    )
 
-# Create lab_results.sql
-with open("lab_results.sql", "w", encoding="utf-8") as f:
+# Create lab_results_new.sql in mysqldump style (multi-row INSERTs)
+with open("lab_results_new.sql", "w", encoding="utf-8") as f:
+    f.write("LOCK TABLES `labresults` WRITE;\n")
+    f.write("/*!40000 ALTER TABLE `labresults` DISABLE KEYS */;\n")
 
-    for lab_result_id in range(1, NUM_RESULTS + 1):
-
-        patient_id = random.randint(1, NUM_PATIENTS)
-        doctor_id = random.randint(1, NUM_DOCTORS)
-        test_type_id, test_name, low, high = random.choice(test_types)
-        value, note = make_value(low, high)
-
+    for i in range(0, len(rows), BATCH_SIZE):
+        batch = rows[i:i + BATCH_SIZE]
         f.write(
-            f"INSERT INTO lab_results "
-            f"(lab_result_id, patient_id, doctor_id, test_type_id, test_name, results_value, notes) "
-            f"VALUES ({lab_result_id}, {patient_id}, {doctor_id}, {test_type_id}, "
-            f"'{test_name}', {value}, '{note}');\n"
+            "INSERT INTO `labresults` "
+            "(lab_result_id, patient_id, doctor_id, test_type, result_value, result_status, test_date) "
+            "VALUES " + ",".join(batch) + ";\n"
         )
+
+    f.write("/*!40000 ALTER TABLE `labresults` ENABLE KEYS */;\n")
+    f.write("UNLOCK TABLES;\n")
 
 print(f"{NUM_RESULTS} lab results generated successfully.")
 print("File created: lab_results.sql")
