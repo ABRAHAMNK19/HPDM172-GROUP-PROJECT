@@ -45,17 +45,17 @@ The database contains a total of 10 tables, containing:
 
 ## How to use the files
 
-### How to use the hospital management database
+### Hospital management SQL file
 
 1. First download the hospital_management.sql file from the repository
 2. Connect to your MySQL server
 3. Create a new database to load the sql file
 4. Exit MySQL and execute the command in the terminal: mysql -u <username> -p <database_name> < hospital_management.sql
  
-### How to use Python script files
+### Python script files
 After downloading the file, you may run the Python script using your version of Python in the terminal.
 
-### How to use SQL queries
+### SQL queries
 The description of how to use each query is included in the SQL query file. Following each description is the executed query.
 
 ##Student ID
