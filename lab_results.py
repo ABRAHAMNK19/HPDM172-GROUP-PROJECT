@@ -1,5 +1,7 @@
 # Generate lab results for MySQL
 # Columns: lab_result_id, patient_id, doctor_id, test_type, result_value, result_status, test_date
+=======
+# Generating lab results data for lab results table
 
 import random
 from datetime import datetime, timedelta
