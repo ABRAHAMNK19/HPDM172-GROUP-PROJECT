@@ -1,0 +1,207 @@
+#Doctor SQL Queries 
+
+#Print a list of all doctors based at a particular hospital.  
+ 
+SELECT d.doctor_id, 
+       d.first_name, 
+       d.last_name, 
+       h.hospital_name 
+FROM doctors d 
+JOIN hospitals h ON d.hospital_id = h.hospital_id 
+WHERE h.hospital_name = 'Royal London Hospital' 
+ORDER BY d.last_name, d.first_name; 
+
+
+#Print a list of all doctors based at Teaching Hospitals which were accredited between 2015-2024. 
+
+SELECT d.doctor_id, 
+       d.first_name, 
+       d.last_name, 
+       h.hospital_name, 
+       h.accreditation_year 
+FROM doctors d 
+JOIN hospitals h ON d.hospital_id = h.hospital_id 
+WHERE h.hospital_type = 'Teaching' 
+  AND h.accreditation_year BETWEEN 2015 AND 2024 
+ORDER BY h.hospital_name, d.last_name; 
+
+#List all doctors based at who specialize in a particular disease.  
+ 
+SELECT d.doctor_id, 
+       d.first_name, 
+       d.last_name, 
+       h.hospital_name, 
+       dis.disease_name 
+FROM doctors d 
+JOIN doctorspecializations ds ON d.doctor_id = ds.doctor_id 
+JOIN diseases dis             ON ds.disease_id = dis.disease_id 
+JOIN hospitals h              ON d.hospital_id = h.hospital_id 
+WHERE dis.disease_name = 'Diabetes' 
+ORDER BY d.last_name; 
+
+#Identify which doctor has made the most prescriptions. 
+
+SELECT d.doctor_id, 
+       d.first_name, 
+       d.last_name, 
+       COUNT(p.prescription_id) AS total_prescriptions 
+FROM doctors d 
+JOIN prescriptions p ON d.doctor_id = p.doctor_id 
+GROUP BY d.doctor_id, d.first_name, d.last_name 
+HAVING COUNT(p.prescription_id) = ( 
+    SELECT MAX(cnt) 
+    FROM (SELECT COUNT(*) AS cnt 
+          FROM prescriptions 
+          GROUP BY doctor_id) AS counts); 
+
+#Print a list of all doctors at the hospital with biggest size (number of beds). 
+
+SELECT d.doctor_id, 
+       d.first_name, 
+       d.last_name, 
+       h.hospital_name, 
+       h.beds 
+FROM doctors d 
+JOIN hospitals h ON d.hospital_id = h.hospital_id 
+WHERE h.beds = (SELECT MAX(beds) FROM hospitals) 
+ORDER BY d.last_name; 
+
+#Prescription SQL Queries 
+
+#Print a list of all prescriptions for a particular patient, ordered by the prescription date.  
+ 
+SELECT * 
+FROM prescriptions 
+WHERE patient_id = 312 
+ORDER BY prescription_date ASC; 
+ 
+#Print a list of all prescriptions that a particular doctor has prescribed. 
+ 
+SELECT* 
+FROM prescriptions 
+WHERE doctor_id = 87 
+ORDER BY prescription_date DESC; 
+
+#Print a table showing all prescriptions ordered by the patient's name alphabetically. 
+
+SELECT pr.prescription_id, p.patient_id, p.first_name, p.last_name, m.medication_name, d.first_name  
+AS doctor_first_name, d.last_name  
+AS doctor_last_name, pr.prescription_date  
+FROM prescriptions pr  
+JOIN patients p  
+   ON pr.patient_id = p.patient_id  
+JOIN medications m  
+   ON pr.medication_id = m.medication_id  
+JOIN doctors d  
+   ON pr.doctor_id = d.doctor_id  
+ORDER BY p.first_name ASC, p.last_name ASC; 
+
+#Print all prescriptions made from a particular hospital ordered alphabetically by the name of the medication being prescribed - The output of this SQL query should include only these 4 columns: the medication name, the name of doctor who prescribed it, the name of the patient, and the name of hospital. 
+ 
+SELECT 
+    m.medication_name, 
+    CONCAT(d.first_name, ' ', d.last_name) AS doctor, 
+    CONCAT(p.first_name, ' ', p.last_name) AS patient, 
+    h.hospital_name 
+FROM prescriptions pr 
+JOIN medications m 
+    ON m.medication_id = pr.medication_id 
+JOIN doctors d 
+    ON d.doctor_id = pr.doctor_id 
+JOIN patients p 
+    ON p.patient_id = pr.patient_id 
+JOIN hospitals h 
+    ON d.hospital_id = h.hospital_id 
+WHERE h.hospital_id = 1 
+ORDER BY m.medication_name ASC; 
+
+#Lab results SQL queries 
+
+#List all lab results for all patients over the age of 60. 
+
+SELECT *  
+FROM labresults l  
+JOIN patients p  
+   ON l.patient_id = p.patient_id  
+WHERE p.date_of_birth <= DATE_SUB(CURDATE(), INTERVAL 60 YEAR); 
+
+#Print a list of all lab results from all hospitals that were accredited between 2013- 2020. 
+
+SELECT *  
+FROM labresults l  
+JOIN doctors d  
+   ON l.doctor_id = d.doctor_id  
+JOIN hospitals h  
+   ON d.hospital_id = h.hospital_id  
+WHERE h.accreditation_year between 2013 and 2020; 
+
+#Appointment SQL queries 
+
+#Print a list of all appointments for a given patient. 
+ 
+SELECT * 
+FROM appointments 
+WHERE patient_id = 270 
+ORDER BY appointment_date; 
+
+#Print a list of all appointments for a given doctor. 
+ 
+SELECT * 
+FROM appointments 
+WHERE doctor_id = 15 
+ORDER BY appointment_date; 
+
+#Hospital SQL queries 
+
+#A list of all hospital names which were accredited prior to 2015 and do have Emergency Service facilities. 
+
+SELECT hospital_name 
+FROM hospitals 
+WHERE accreditation_year < 2015 
+AND emergency_services = 'Yes'; 
+
+#Patients SQL queries 
+
+#A list of patients registered with doctors who are based at hospital with <400 beds. 
+
+SELECT p.patient_id, p.first_name, p.last_name, h.hospital_name, h.beds 
+FROM patients p 
+JOIN doctors d ON p.doctor_id = d.doctor_id 
+JOIN hospitals h ON d.hospital_id  = h.hospital_id  
+WHERE h.beds < 400; 
+
+#List all patients who may have a particular disease based on which medication they have been prescribed. 
+
+SELECT DISTINCT p.patient_id, p.first_name, p.last_name, d.disease_name 
+FROM patients p 
+JOIN prescriptions pr ON p.patient_id = pr.patient_id 
+JOIN diseasemedication dm ON pr.medication_id = dm.medication_id 
+JOIN diseases d ON dm.disease_id = d.disease_id 
+WHERE d.disease_name = 'Diabetes'; 
+
+#Add a new patient and register them with a doctor. 
+
+START TRANSACTION; 
+INSERT INTO patients 
+(first_name, last_name, date_of_birth, address, doctor_id) 
+VALUES 
+('John', 'smith', '1995-06-15', '15 Queen Street, Cardiff', 3); 
+SELECT * FROM patients 
+WHERE patient_id = LAST_INSERT_ID(); 
+ROLLBACK; 
+Modify the address of an existing patient. 
+START TRANSACTION; 
+UPDATE patients 
+SET address = '120 High Street, Cardiff' WHERE patient_id = 1; 
+SELECT patient_id, first_name, last_name, address FROM patients WHERE patient_id =1; 
+ROLLBACK; 
+
+#List patient names and addresses registered with doctors at a particular hospital. 
+
+SELECT DISTINCT p.patient_id, p.first_name, p.last_name, p.address 
+FROM patients p 
+JOIN doctors d ON p.doctor_id = d.doctor_id 
+JOIN hospitals h ON d.hospital_id = h.hospital_id WHERE h.hospital_id =1 
+ORDER BY p.last_name, p.first_name; 
+
+ 
