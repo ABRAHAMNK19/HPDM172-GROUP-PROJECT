@@ -58,7 +58,8 @@ After downloading the file, you may run the Python script using your version of 
 ### SQL queries
 The description of how to use each query is included in the SQL query file. Following each description is the executed query.
 
-##Student ID
+## Student ID
 - 760084459
 - 760084323
 - 760088609
+- 760075787
